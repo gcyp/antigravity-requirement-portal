@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Antigravity Jira 一键推需求",
+  "version": "1.0.0",
+  "description": "在 Jira 需求单页面利用当前登录态一键拉取描述、Type、评论与截图，直通 Antigravity 需求协作与研发审核台。",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "推送当前 Jira 到 Antigravity",
+    "default_popup": "popup.html"
+  }
+}

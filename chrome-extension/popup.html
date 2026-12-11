@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Antigravity Jira 一键推需求</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 390px;
+      margin: 0;
+      padding: 14px;
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14.5px;
+    }
+    .logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .issue-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    .badge.warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .badge.muted { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .group { margin-bottom: 9px; }
+    label.lbl {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      background: #fff;
+      color: #0f172a;
+    }
+    textarea { resize: vertical; min-height: 48px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      width: 100%;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 7px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: #1d4ed8; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      display: none;
+    }
+    .status.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .status.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .status.info { display: block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .hidden { display: none; }
+    a { color: #2563eb; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand"><span class="logo">A</span> Jira 一键推 Antigravity</div>
+    <button class="btn-sm" id="btnReload">刷新</button>
+  </div>
+
+  <!-- Portal Server URL & User Auth -->
+  <div class="card">
+    <div class="group" style="margin-bottom:6px;">
+      <label class="lbl">需求平台地址（保存后记住）</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="portalUrl" placeholder="http://192.168.1.100:8765" />
+        <button class="btn-sm" id="btnConnectPortal" style="white-space:nowrap;">连接</button>
+      </div>
+    </div>
+    <div id="portalHint" style="font-size:11.5px;color:#64748b;margin-bottom:6px;">正在连接需求平台...</div>
+
+    <!-- Inline User Login when not logged in -->
+    <div id="extLoginBox" class="hidden" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:6px;">
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="extUsername" placeholder="输入用户名免密登录" />
+        <button class="btn-sm" id="btnExtLogin" style="white-space:nowrap;background:#2563eb;color:#fff;border-color:#2563eb;padding:5px 12px;">登录</button>
+      </div>
+    </div>
+    <div id="extUserBar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:6px;margin-top:6px;font-size:12px;">
+      <span>已登录：<strong id="extUserLabel"></strong></span>
+      <button class="btn-sm" id="btnExtLogout">切换账号</button>
+    </div>
+  </div>
+
+  <!-- Detected Jira Issue Card -->
+  <div class="card" id="jiraCard">
+    <div id="jiraPreview" style="color:#64748b;">正在读取当前标签页的 Jira 需求单...</div>
+  </div>
+
+  <!-- Options -->
+  <div class="card" id="formCard">
+    <div class="row2">
+      <div class="group">
+        <label class="lbl">目标项目 *</label>
+        <select id="projectSelect"></select>
+      </div>
+      <div class="group">
+        <label class="lbl">需求文件夹（可选）</label>
+        <select id="folderSelect"></select>
+      </div>
+    </div>
+    <div class="group">
+      <label class="lbl">发送模式</label>
+      <select id="sendMode">
+        <option value="direct_review">直通研发审核台（已聊清）</option>
+        <option value="chat_plan">发到聊天框生成业务方案</option>
+      </select>
+    </div>
+    <div class="group" id="autoDevWrap">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#334155;">
+        <input type="checkbox" id="autoDevRefine" checked /> 直通审核台后，自动触发 AI 预生成「开发技术方案」
+      </label>
+    </div>
+    <div class="group" style="margin-bottom:0;">
+      <label class="lbl">附加给开发的说明（可选）</label>
+      <textarea id="extraNote" placeholder="例如：已按最后一条评论确认，请优先处理..."></textarea>
+    </div>
+  </div>
+
+  <button class="btn" id="btnPush" disabled>一键推送到 Antigravity</button>
+  <div class="status" id="statusBox"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

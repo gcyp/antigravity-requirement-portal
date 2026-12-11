@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理员审核台 - Antigravity 需求协作平台</title>
+  <link rel="stylesheet" href="/static/style.css?v=16" />
+</head>
+<body>
+  <!-- Login View -->
+  <div class="login-wrapper" id="loginView">
+    <div class="login-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <span class="brand-logo">A</span>
+        <div>
+          <div style="font-weight:700;font-size:17px;">管理员审核工作台</div>
+          <div style="font-size:12.5px;color:var(--text-muted);">Antigravity 需求协作与派发平台</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">管理员密码</label>
+        <input type="password" class="input" id="loginPassword" placeholder="请输入管理员密码（首次默认 admin123）" />
+      </div>
+      <button class="btn btn-primary" style="width:100%" id="btnLogin">登录管理后台</button>
+      <div style="margin-top:14px;text-align:center;font-size:12.5px;">
+        <a href="/">← 返回用户需求页</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin App -->
+  <div class="admin-shell hidden" id="adminView">
+    <nav class="admin-nav">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="brand-title">
+          <span class="brand-logo">A</span>
+          <span>审核与派发后台</span>
+        </div>
+        <span class="badge badge-muted" style="font-size:11.5px;">项目优先工作台</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="badge badge-pending" id="navGlobalPendingBtn" style="border:none;cursor:pointer;" title="点击跳转到待审核需求最多的项目">
+          全部待审：<span id="navGlobalPendingCount">0</span>
+        </button>
+        <span class="badge badge-muted" id="navAgyStatus" title="当前 Antigravity 桌面端接口状态">
+          <span class="dot dot-amber"></span> 检查连接中...
+        </span>
+        <span class="badge badge-muted" id="navQueueStatus">方案队列：0 运行 / 0 排队</span>
+        <a href="/" class="btn btn-sm">用户端页面</a>
+        <button class="btn btn-ghost btn-sm" id="btnLogout">退出</button>
+      </div>
+    </nav>
+
+    <div class="admin-workspace">
+      <aside class="admin-sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-section-head">
+            <span>项目工作区（项目优先）</span>
+            <button type="button" class="btn-link-sm" id="btnSidebarManageProjects">+ 管理</button>
+          </div>
+          <div class="sidebar-proj-list" id="sidebarProjectsList">
+            <div style="padding:8px 10px;font-size:12px;color:var(--text-muted);">加载项目中...</div>
+          </div>
+        </div>
+
+        <div class="sidebar-section sidebar-section-global">
+          <div class="sidebar-section-head">
+            <span>平台通用设置（全局）</span>
+          </div>
+          <div class="sidebar-global-list">
+            <button type="button" class="sidebar-nav-btn" data-global-tab="projects">
+              <span class="sidebar-nav-label">📦 多项目管理</span>
+              <span class="sidebar-nav-badge" id="navProjectsCountBadge">0</span>
+            </button>
+            <button type="button" class="sidebar-nav-btn" data-global-tab="users">
+              <span class="sidebar-nav-label">👥 用户与权限管理</span>
+              <span class="sidebar-nav-badge" id="navUsersCountBadge">0</span>
+            </button>
+            <button type="button" class="sidebar-nav-btn" data-global-tab="tokens">
+              <span class="sidebar-nav-label">📊 Token 消耗统计</span>
+            </button>
+            <button type="button" class="sidebar-nav-btn" data-global-tab="settings">
+              <span class="sidebar-nav-label">⚙️ 系统与连接设置</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="admin-content">
+        <div class="alert-bar alert-warning hidden" id="defaultPwBanner">
+          <span>安全提示：当前仍在使用默认管理员密码（<code>admin123</code>），建议尽快在「系统与连接设置」中修改密码。</span>
+          <button class="btn btn-sm" id="btnGoChangePw">立即修改</button>
+        </div>
+
+        <!-- Project Context Banner (shown when working inside a selected project) -->
+        <div class="project-context-card hidden" id="projectContextCard">
+          <div class="project-context-top">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="badge badge-project">当前项目</span>
+                <h2 id="projCtxName" style="margin:0;font-size:18px;font-weight:800;">-</h2>
+                <span id="projCtxDisabledTag" class="badge badge-muted hidden">已停用</span>
+                <code id="projCtxPath" class="mono" style="font-size:12px;color:var(--text-muted);word-break:break-all;"></code>
+              </div>
+              <div id="projCtxMeta" style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;display:flex;gap:14px;flex-wrap:wrap;"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <button type="button" class="btn btn-sm" id="btnProjCtxTokens">查看本项目 Token 明细 →</button>
+            </div>
+          </div>
+          <div class="proj-subtabs" id="projSubTabs">
+            <button type="button" class="proj-subtab active" data-proj-tab="review">
+              需求审核台 <span class="badge badge-pending" id="navPendingBadge">0</span>
+            </button>
+            <button type="button" class="proj-subtab" data-proj-tab="folders">需求文件夹与更改记录</button>
+            <button type="button" class="proj-subtab" data-proj-tab="releases">版本发布管理</button>
+            <button type="button" class="proj-subtab" data-proj-tab="config">本项目配置（Prompt / Skill / 信息）</button>
+          </div>
+        </div>
+
+        <!-- Global Context Breadcrumb Banner (shown when viewing global settings) -->
+        <div class="global-context-card hidden" id="globalContextCard">
+          <div>
+            <div style="font-size:12px;color:var(--text-muted);">平台通用设置 / 全局管理</div>
+            <div id="globalCtxTitle" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+          <button type="button" class="btn btn-sm hidden" id="btnBackToProjectWorkspace">← 返回项目工作区</button>
+        </div>
+
+      <!-- TAB 1: Review Console -->
+      <section id="tab-review">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div class="filter-pills" id="reqFilterPills" style="margin:0;">
+            <button class="filter-pill active" data-status="PENDING_REVIEW">待审核 (<span id="cntPending">0</span>)</button>
+            <button class="filter-pill" data-status="ACTIVE">执行中 (<span id="cntActive">0</span>)</button>
+            <button class="filter-pill" data-status="READY_FOR_ACCEPTANCE">待验收 (<span id="cntAcceptance">0</span>)</button>
+            <button class="filter-pill" data-status="COMPLETED">已完成 (<span id="cntCompleted">0</span>)</button>
+            <button class="filter-pill" data-status="REJECTED">已驳回 (<span id="cntRejected">0</span>)</button>
+            <button class="filter-pill" data-status="ALL">全部 (<span id="cntTotal">0</span>)</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12.5px;color:var(--text-muted);">按文件夹筛选：</span>
+            <select class="select" id="reqFolderFilter" style="width:200px;padding:5px 8px;font-size:13px;">
+              <option value="ALL">全部文件夹</option>
+              <option value="UNFILED">未分类</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="review-grid">
+          <div>
+            <div class="req-list" id="reqList">
+              <div class="card"><div class="card-body" style="color:var(--text-muted);text-align:center;">暂无需求单</div></div>
+            </div>
+          </div>
+
+          <div id="reqDetailPane">
+            <div class="card">
+              <div class="card-body" style="padding:48px 24px;text-align:center;color:var(--text-muted);">
+                请从左侧选择一条修改请求进行审核、技术深化并派发至 Antigravity
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: Users & Project Permissions -->
+      <section id="tab-users" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">用户与项目权限管理</h2>
+            <div style="font-size:13px;color:var(--text-muted);">
+              在后台添加用户并分配可访问项目（用户仅需输入用户名免密登录，未分配项目不可提问），并可指定某用户为「项目管理员」以查看该项目下所有用户的对话记录。
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnAdminCreateUser">+ 添加用户</button>
+        </div>
+
+        <div class="filter-pills" id="userFilterPills">
+          <button class="filter-pill active" data-status="ALL">全部 (<span id="ucntTotal">0</span>)</button>
+          <button class="filter-pill" data-status="ACTIVE">正常 (<span id="ucntActive">0</span>)</button>
+          <button class="filter-pill" data-status="INACTIVE">已停用 (<span id="ucntInactive">0</span>)</button>
+        </div>
+
+        <div class="card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:150px;">用户名</th>
+                <th style="width:135px;">角色视角</th>
+                <th style="width:85px;">状态</th>
+                <th style="width:160px;">备注</th>
+                <th>已分配项目与项目管理员权限</th>
+                <th style="width:115px;">创建时间</th>
+                <th style="width:210px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: Requirement Folders & Change Logs (P4) -->
+      <section id="tab-folders" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">需求文件夹与每次更改记录</h2>
+            <div style="font-size:13px;color:var(--text-muted);">
+              按模块或版本建立需求文件夹，自动归集该专题下的所有讨论、需求单以及每次提交/派发/验收/手动追加的更改记录。
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnAdminNewFolder">+ 新建需求文件夹</button>
+        </div>
+
+        <div class="review-grid">
+          <div>
+            <div class="req-list" id="adminFolderList">
+              <div class="card"><div class="card-body" style="color:var(--text-muted);text-align:center;">暂无需求文件夹</div></div>
+            </div>
+          </div>
+          <div id="adminFolderDetail">
+            <div class="card">
+              <div class="card-body" style="padding:48px 24px;text-align:center;color:var(--text-muted);">
+                请选择左侧需求文件夹，查看其下相关需求与完整更改记录时间线
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: Version / Release Management -->
+      <section id="tab-releases" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">版本发布与需求打包管理</h2>
+            <div style="font-size:13px;color:var(--text-muted);">
+              将已验收的需求单打包成版本、按项目定制打包 Prompt/Skill（如 Bug 修复自动递增 .NET 版本号）、一键生成双版发版日志并自动打本地 Git Tag。
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select class="select" id="relStatusFilter" style="width:120px;padding:5px 8px;font-size:13px;">
+              <option value="ALL">全部状态</option>
+              <option value="PLANNING">规划中</option>
+              <option value="READY">待发布</option>
+              <option value="RELEASED">已发布</option>
+            </select>
+            <button class="btn btn-primary" id="btnNewRelease">+ 新建版本 / 打包需求</button>
+          </div>
+        </div>
+
+        <div class="review-grid">
+          <div>
+            <div class="req-list" id="releaseList">
+              <div class="card"><div class="card-body" style="color:var(--text-muted);text-align:center;">暂无版本记录</div></div>
+            </div>
+          </div>
+          <div id="releaseDetailPane">
+            <div class="card">
+              <div class="card-body" style="padding:48px 24px;text-align:center;color:var(--text-muted);">
+                请选择左侧版本查看进度、打包规则、发版日志或执行本地 Git Tag 发布
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Projects -->
+      <section id="tab-projects" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">多项目管理与 Antigravity 绑定</h2>
+            <div style="font-size:13px;color:var(--text-muted);">
+              开启「启用项目」并在「用户与权限管理」中将项目分配给对应用户后，用户即可在该项目下发起需求提问；绑定 Antigravity <code>projectId</code> 后，审核通过会自动在对应项目中创建桌面端会话。
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" id="btnDiscoverAgy">读取当前 Antigravity 项目列表</button>
+            <button class="btn" id="btnScanLocal">扫描本地代码目录</button>
+            <button class="btn btn-primary" id="btnAddProject">+ 手动添加项目</button>
+          </div>
+        </div>
+
+        <!-- Discovered AGY Projects Panel -->
+        <div class="card hidden" id="agyDiscoverPanel" style="margin-bottom:16px;">
+          <div class="card-header">
+            <span>从当前 Antigravity 读取到的项目列表（按会话记录发现）</span>
+            <button class="btn btn-ghost btn-sm" id="btnCloseAgyDiscover">收起</button>
+          </div>
+          <div class="card-body" id="agyDiscoverBody"></div>
+        </div>
+
+        <!-- Local Scan Panel -->
+        <div class="card hidden" id="localScanPanel" style="margin-bottom:16px;">
+          <div class="card-header">
+            <span>本地目录扫描结果</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary btn-sm" id="btnImportSelectedLocal">导入所选目录</button>
+              <button class="btn btn-ghost btn-sm" id="btnCloseLocalScan">收起</button>
+            </div>
+          </div>
+          <div class="card-body" id="localScanBody"></div>
+        </div>
+
+        <!-- Projects Table -->
+        <div class="card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:180px;">项目名称</th>
+                <th>本地代码路径</th>
+                <th style="width:270px;">Antigravity Project ID</th>
+                <th style="width:170px;">说明/Prompt与Skill</th>
+                <th style="width:90px;">启用项目</th>
+                <th style="width:210px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="projectsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: Token Analytics -->
+      <section id="tab-tokens" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">全链路 Token 消耗统计与优化分析</h2>
+            <div style="font-size:13px;color:var(--text-muted);">
+              精确汇总每条需求在「用户方案探讨 → 管理员技术深化 → 桌面端代码实施」三阶段的真实 Token 消耗与缓存命中率；可对高消耗项目直接配置专属 Prompt/Skill 降本提效。
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select class="select" id="tokDaysFilter" style="width:120px;padding:5px 8px;font-size:13px;">
+              <option value="7">近 7 天</option>
+              <option value="30" selected>近 30 天</option>
+              <option value="90">近 90 天</option>
+              <option value="0">全部历史</option>
+            </select>
+            <select class="select" id="tokProjectFilter" style="width:180px;padding:5px 8px;font-size:13px;">
+              <option value="">全部项目</option>
+            </select>
+            <button class="btn btn-sm" id="btnBackfillTokens" title="扫描本机 Antigravity 历史对话日志，补录已派发需求单的实施阶段 Token">回扫历史实施日志</button>
+            <button class="btn btn-primary btn-sm" id="btnExportTokensCsv">⬇ 导出 CSV</button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div id="tokKpiGrid" style="display:grid;grid-template-columns:repeat(4, 1fr);gap:12px;margin-bottom:16px;"></div>
+
+        <!-- Project Breakdown Table (with direct Optimize Prompt/Skill button) -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <span>按项目消耗排行（定位高消耗项目并一键配置专属 Prompt / Skill 优化）</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>项目名称</th>
+                <th style="width:80px;">需求数</th>
+                <th style="width:110px;">阶段1A 方案</th>
+                <th style="width:110px;">阶段1B 深化</th>
+                <th style="width:110px;">阶段2 实施</th>
+                <th style="width:120px;">合计 Tokens</th>
+                <th style="width:95px;">缓存命中率</th>
+                <th style="width:150px;">Prompt / Skill 状态</th>
+                <th style="width:140px;">优化操作</th>
+              </tr>
+            </thead>
+            <tbody id="tokByProjectTbody"></tbody>
+          </table>
+        </div>
+
+        <!-- User / Model / Type 3-column grid -->
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:16px;align-items:start;">
+          <div class="card">
+            <div class="card-header">按用户消耗统计</div>
+            <div class="card-body" id="tokByUserBox" style="padding:8px 12px;"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">按模型消耗统计</div>
+            <div class="card-body" id="tokByModelBox" style="padding:8px 12px;"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">按需求类型消耗统计</div>
+            <div class="card-body" id="tokByTypeBox" style="padding:8px 12px;"></div>
+          </div>
+        </div>
+
+        <!-- Top Items Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <span>高消耗需求单明细排行（Top 40）</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>需求标题</th>
+                <th style="width:130px;">项目</th>
+                <th style="width:90px;">用户</th>
+                <th style="width:95px;">阶段1A 方案</th>
+                <th style="width:95px;">阶段1B 深化</th>
+                <th style="width:95px;">阶段2 实施</th>
+                <th style="width:110px;">合计 Tokens</th>
+                <th style="width:85px;">缓存率</th>
+                <th style="width:80px;">耗时</th>
+              </tr>
+            </thead>
+            <tbody id="tokTopItemsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: Settings -->
+      <section id="tab-settings" class="hidden">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;">
+          <!-- Left Column -->
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="card">
+              <div class="card-header">内网访问地址（发给用户）</div>
+              <div class="card-body" id="lanUrlsBody"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span>Antigravity 桌面端连接状态</span>
+                <button class="btn btn-sm" id="btnTestConn">测试连接</button>
+              </div>
+              <div class="card-body">
+                <div id="connDetailBox" style="margin-bottom:14px;"></div>
+                <div class="form-group">
+                  <label class="form-label">ANTIGRAVITY_LS_ADDRESS（host:port）</label>
+                  <input type="text" class="input mono" id="setLsAddr" placeholder="例如：127.0.0.1:xxxxx" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">ANTIGRAVITY_CSRF_TOKEN</label>
+                  <input type="password" class="input mono" id="setCsrfToken" placeholder="输入新的 CSRF Token" />
+                  <div class="form-hint">如重启了 Antigravity 桌面端，推荐在 Antigravity 内重新运行 <code>start.ps1</code> 自动刷新凭证，或在此手动更新。</div>
+                </div>
+                <button class="btn btn-primary" id="btnSaveCreds">更新凭证并测试</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span>Jira 集成配置 &amp; 浏览器插件</span>
+                <a class="btn btn-sm" href="/api/extension/download">⬇ 下载 Chrome/Edge 插件</a>
+              </div>
+              <div class="card-body">
+                <div class="form-hint" style="margin:0 0 12px;">
+                  支持两种方式拉取 Jira：<strong>① 服务端直拉</strong>（在下方配好凭证后，用户在聊天框直接发 Jira 链接即可自动拉取描述、Type 与截图）；<strong>② 浏览器插件免密一键推送</strong>（安装右上角插件后，在 Jira 页面利用浏览器已有登录态一键发给开发，无需配置服务端密码）。
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Jira 服务地址（Base URL）</label>
+                  <input type="text" class="input mono" id="jiraBaseUrl" placeholder="https://jira.example.com" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">服务端鉴权方式</label>
+                  <select class="select" id="jiraAuthType">
+                    <option value="basic">账号 + 密码（Basic Auth，Jira 7/8 通用）</option>
+                    <option value="bearer">Personal Access Token（PAT，Jira 8.14+ 推荐）</option>
+                    <option value="cookie">浏览器 Cookie（SSO 环境备用）</option>
+                  </select>
+                </div>
+                <div id="jiraAuthBasicBox">
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-group">
+                      <label class="form-label">Jira 用户名</label>
+                      <input type="text" class="input" id="jiraUsername" placeholder="只读/公共账号" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Jira 密码（留空不改）</label>
+                      <input type="password" class="input" id="jiraPassword" placeholder="输入密码" />
+                    </div>
+                  </div>
+                </div>
+                <div id="jiraAuthBearerBox" class="hidden">
+                  <div class="form-group">
+                    <label class="form-label">Personal Access Token（留空不改）</label>
+                    <input type="password" class="input mono" id="jiraToken" placeholder="粘贴 Jira 个人访问令牌" />
+                  </div>
+                </div>
+                <div id="jiraAuthCookieBox" class="hidden">
+                  <div class="form-group">
+                    <label class="form-label">Cookie 字符串（留空不改）</label>
+                    <input type="password" class="input mono" id="jiraCookie" placeholder="JSESSIONID=...; ..." />
+                  </div>
+                </div>
+                <div style="display:flex;gap:16px;margin-bottom:12px;font-size:13px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="jiraFetchComments" checked /> 自动拉取 Jira 评论区
+                  </label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="jiraFetchAttachments" checked /> 自动下载 Jira 图片附件
+                  </label>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+                  <button class="btn btn-primary" id="btnSaveJira">保存 Jira 配置</button>
+                  <input type="text" class="input mono" id="jiraTestKey" placeholder="测试单号，如 PROJ-123" style="width:190px;padding:6px 9px;" />
+                  <button class="btn" id="btnTestJira">测试拉取</button>
+                </div>
+                <div id="jiraTestResult" class="form-hint"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column -->
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="card">
+              <div class="card-header">方案分析队列与扫描配置</div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label class="form-label">本地项目扫描根目录（每行一个路径）</label>
+                  <textarea class="textarea mono" id="setScanRoots" rows="3"></textarea>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label">最大并发方案分析数（1~32）</label>
+                    <input type="number" class="input" id="setMaxConc" min="1" max="32" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">方案生成超时（秒，30~3600）</label>
+                    <input type="number" class="input" id="setPlanTimeout" min="30" max="3600" />
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+                      <label class="form-label" style="margin:0;">阶段1 方案模型（用户聊方案用）</label>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshModels" style="padding:2px 6px;font-size:11.5px;">刷新列表</button>
+                    </div>
+                    <select class="select" id="setPlanModel">
+                      <option value="">默认（跟随 agy CLI 默认）</option>
+                    </select>
+                    <div class="form-hint">用户提需求时只读检索代码、生成方案所用模型。</div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">阶段2 默认执行模型档位（正式改代码用）</label>
+                    <select class="select" id="setExecModel">
+                      <option value="pro">pro（推荐，高质量改代码）</option>
+                      <option value="flash">flash（快速响应）</option>
+                      <option value="flash_lite">flash_lite（极速轻量）</option>
+                    </select>
+                    <div class="form-hint">你审核派发到 Antigravity 桌面端时的默认档位（审核时也可单独改）。</div>
+                  </div>
+                </div>
+                <div style="border-top:1px solid var(--border);margin:14px 0 12px;padding-top:12px;">
+                  <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">审核台「三档快捷实施模型」绑定（一键切换降本）</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                    <div class="form-group" style="margin-bottom:8px;">
+                      <label class="form-label">🟢 轻量省钱（文案/小改）</label>
+                      <select class="select" id="setPresetLight"></select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                      <label class="form-label">🔵 日常均衡（常规 Bug）</label>
+                      <select class="select" id="setPresetBalanced"></select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                      <label class="form-label">🟣 复杂攻坚（跨模块/新功能）</label>
+                      <select class="select" id="setPresetHeavy"></select>
+                    </div>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;margin-bottom:10px;">
+                    <input type="checkbox" id="setAutoRecModel" checked /> 新需求提交时，按类型与改动规模自动预选推荐档位模型
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">agy CLI 可执行文件路径</label>
+                  <input type="text" class="input mono" id="setAgyBin" />
+                </div>
+                <button class="btn btn-primary" id="btnSaveSettings">保存系统配置</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">修改管理员密码</div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label class="form-label">当前密码</label>
+                  <input type="password" class="input" id="pwCurrent" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">新密码（至少 4 位）</label>
+                  <input type="password" class="input" id="pwNew" />
+                </div>
+                <button class="btn btn-primary" id="btnSavePassword">修改密码</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: Project Config (Inline per-project basic info, Prompts, Models & Skills) -->
+      <section id="tab-project-config" class="hidden">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-header">
+              <span>项目基本信息与 Antigravity 绑定</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveProjectBasic">保存基本信息</button>
+            </div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+                <div class="form-group">
+                  <label class="form-label">项目显示名称 *</label>
+                  <input type="text" class="input" id="pcName" placeholder="例如：桌面端控制平台" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">本地代码目录路径 *</label>
+                  <input type="text" class="input mono" id="pcPath" placeholder="例如：D:\Projects\..." />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Antigravity Project ID</label>
+                  <input type="text" class="input mono" id="pcAgyId" placeholder="用于在桌面端精准创建会话" />
+                </div>
+              </div>
+              <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+                <div class="form-group" style="flex:1;min-width:260px;margin-bottom:0;">
+                  <label class="form-label">项目说明 / 技术栈提示（供方案分析助手参考）</label>
+                  <input type="text" class="input" id="pcDesc" placeholder="例如：WPF + .NET 8 上位机项目，使用 MVVM 模式..." />
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding-bottom:7px;font-size:13px;">
+                  <input type="checkbox" id="pcEnabled" /> 启用该项目（启用后可分配给用户访问）
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span id="ppmModalTitle">项目专属 Prompt 与 Skill 配置</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveProjectPrompts">保存项目 Prompt 与 Skill 绑定</button>
+            </div>
+            <div class="card-body">
+              <input type="hidden" id="ppmProjectId" />
+              <div style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                <button type="button" class="btn btn-sm btn-primary" id="ppmTabPrompts">1. 专属 Prompt（三阶段精细控制）</button>
+                <button type="button" class="btn btn-sm" id="ppmTabSkills">2. 项目自定义 Skill 与外部 Skill 绑定</button>
+              </div>
+
+              <!-- Pane 1: Custom Prompts -->
+              <div id="ppmPanePrompts">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-subtle);">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">项目默认「阶段 1A 方案模型」（留空跟随全局）</label>
+                    <select class="select" id="ppmDefaultPlanModel"></select>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">项目默认「阶段 2 实施模型」（留空跟随全局/智能推荐）</label>
+                    <select class="select" id="ppmDefaultExecModel"></select>
+                  </div>
+                </div>
+
+                <div class="alert-bar alert-info" style="margin-bottom:12px;font-size:12.5px;">
+                  <span>💡 <strong>省 Token 最佳实践</strong>：在项目专属 Prompt 中直接写明「核心模块目录索引」和「无需扫描的目录（如 obj/bin/generated/docs）」，能显著减少 AI 盲目搜索文件的轮次与输入 Token 消耗。</span>
+                </div>
+
+                <div class="form-group">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
+                    <label class="form-label" style="margin:0;">阶段 1A：用户端业务方案 Prompt（用户提问时自动注入）</label>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="btn btn-sm ppm-tpl-btn" data-target="ppmPlanPrompt" data-tpl="scope">插入省 Token 目录范围模板</button>
+                      <button type="button" class="btn btn-sm ppm-tpl-btn" data-target="ppmPlanPrompt" data-tpl="biz">插入业务术语映射模板</button>
+                    </div>
+                  </div>
+                  <textarea class="textarea" id="ppmPlanPrompt" rows="4" placeholder="例如：本项目核心页面位于 Views/BasicInfo 与 Views/Curve，忽略 bin/obj/Legacy 目录；所有曲线相关需求回复控制在 400 字以内..."></textarea>
+                </div>
+
+                <div class="form-group">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
+                    <label class="form-label" style="margin:0;">阶段 1B：管理员技术深化 Prompt（审核台 AI 深化时自动注入）</label>
+                    <button type="button" class="btn btn-sm ppm-tpl-btn" data-target="ppmRefinePrompt" data-tpl="arch">插入架构定位模板</button>
+                  </div>
+                  <textarea class="textarea" id="ppmRefinePrompt" rows="4" placeholder="例如：核心通讯协议定义在 Protocols/TightenFrame.cs，MVVM 框架使用 CommunityToolkit.Mvvm；分析时优先定位 ViewModel 与 Service 层..."></textarea>
+                </div>
+
+                <div class="form-group">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
+                    <label class="form-label" style="margin:0;">阶段 2：桌面端实施规范 Prompt（派发改代码时自动写入需求修饰器）</label>
+                    <button type="button" class="btn btn-sm ppm-tpl-btn" data-target="ppmExecPrompt" data-tpl="exec">插入编码与最小改动模板</button>
+                  </div>
+                  <textarea class="textarea" id="ppmExecPrompt" rows="4" placeholder="例如：禁止修改公共底座库接口；改完后仅编译主工程 dotnet build xxx.csproj，不要运行全量耗时集成测试..."></textarea>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
+                    <label class="form-label" style="margin:0;">阶段 3：版本打包与发版规范 Prompt（版本管理打包/自动改版本号时生效）</label>
+                    <button type="button" class="btn btn-sm ppm-tpl-btn" data-target="ppmReleasePrompt" data-tpl="release">插入 .NET 版本号自动+1 与打包模板</button>
+                  </div>
+                  <textarea class="textarea" id="ppmReleasePrompt" rows="4" placeholder="例如：若仅包含 Bug 修复，.csproj 中 <Version> 修订号自动 +1；若含新功能则次版本号 +1；同步更新 AssemblyVersion/FileVersion 与 CHANGELOG.md 后执行 dotnet publish 验证..."></textarea>
+                </div>
+              </div>
+
+              <!-- Pane 2: Project Custom Skills & Bound External Skills -->
+              <div id="ppmPaneSkills" class="hidden">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                  <div>
+                    <strong style="font-size:14px;">项目自定义 Skill（自动落盘为 SKILL.md 并按阶段生效）</strong>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnNewProjectSkill">+ 新建项目 Skill</button>
+                </div>
+
+                <div id="ppmSkillEditor" class="hidden" style="border:1px solid #bfdbfe;background:#f8fbff;border-radius:8px;padding:12px;margin-bottom:12px;">
+                  <input type="hidden" id="psEditId" />
+                  <div style="display:grid;grid-template-columns:1fr 160px;gap:10px;">
+                    <div class="form-group" style="margin-bottom:8px;">
+                      <label class="form-label">Skill 名称 *</label>
+                      <input type="text" class="input" id="psName" placeholder="例如：api-conventions-guide" maxlength="80" />
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                      <label class="form-label">生效阶段</label>
+                      <select class="select" id="psStages">
+                        <option value="ALL">全流程（方案 + 实施 + 打包）</option>
+                        <option value="PLAN">仅方案阶段（1A + 1B）</option>
+                        <option value="EXEC">仅实施阶段（阶段 2）</option>
+                        <option value="RELEASE">仅版本打包阶段（阶段 3 Release）</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">一句话触发/用途说明</label>
+                    <input type="text" class="input" id="psDesc" placeholder="例如：修改核心协议、参数校验或接口定义时必须遵守的编码与测试规范" maxlength="300" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:10px;">
+                    <label class="form-label">Skill 规范正文（Markdown）*</label>
+                    <textarea class="textarea mono" id="psContent" rows="6" placeholder="编写该项目的领域知识、文件定位清单、禁止事项或标准改动步骤..."></textarea>
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" class="btn btn-sm" id="btnCancelProjectSkill">取消</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveProjectSkill">保存 Skill</button>
+                  </div>
+                </div>
+
+                <div id="ppmCustomSkillsList" style="margin-bottom:16px;"></div>
+
+                <div style="border-top:1px solid var(--border);padding-top:12px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                    <div>
+                      <strong style="font-size:14px;">绑定已有 Skill（项目仓库 / 本机 Antigravity Skill）</strong>
+                      <div style="font-size:12px;color:var(--text-muted);">绑定后会在该项目的方案与实施上下文中指引 AI 按需读取对应 SKILL.md。</div>
+                    </div>
+                    <button type="button" class="btn btn-sm" id="btnScanProjectSkills">扫描可用 Skill</button>
+                  </div>
+                  <div id="ppmBoundSkillsBox" style="margin-bottom:8px;"></div>
+                  <div id="ppmDiscoveredSkillsBox" class="hidden" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;background:#fff;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Project Modal -->
+  <div class="modal-backdrop" id="projectModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="projectModalTitle">添加项目</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="projectModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editProjectId" />
+        <div class="form-group">
+          <label class="form-label">项目显示名称 *</label>
+          <input type="text" class="input" id="pmName" placeholder="例如：example.desktop.app" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">本地代码目录路径 *</label>
+          <input type="text" class="input mono" id="pmPath" placeholder="例如：D:\Projects\example-desktop-app" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Antigravity Project ID（用于桌面端精准创建会话）</label>
+          <input type="text" class="input mono" id="pmAgyId" placeholder="可通过「读取当前 Antigravity 项目列表」一键绑定" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">项目说明 / 技术栈提示（供方案分析助手参考）</label>
+          <textarea class="textarea" id="pmDesc" placeholder="例如：WPF + .NET 8 上位机项目，使用 MVVM 模式..."></textarea>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="pmEnabled" checked /> 启用该项目（启用后可分配给用户访问）
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="projectModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveProjectModal">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reject Modal -->
+  <div class="modal-backdrop" id="rejectModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>退回修改请求</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="rejectModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">退回原因（将直接显示在用户的聊天框中）*</label>
+          <textarea class="textarea" id="rejectReasonInput" placeholder="例如：缺少异常场景的处理逻辑，请与助手补充确认后再提交..."></textarea>
+        </div>
+        <div class="form-group hidden" id="rejectDiscardGitGroup" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--danger);font-weight:600;">
+            <input type="checkbox" id="rejectDiscardGit" checked /> 退回同时废弃并清理该需求关联的实验分支 / 工作树
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="rejectModal">取消</button>
+        <button class="btn btn-danger" id="btnConfirmReject">确认退回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Complete Modal -->
+  <div class="modal-backdrop" id="completeModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>验收并标记完成</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="completeModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">验收说明（可选，将同步通知用户并自动写入所属文件夹更改记录）</label>
+          <textarea class="textarea" id="completeNoteInput" placeholder="例如：已合入测试分支，请验证..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">顺手归入规划中的版本（可选）</label>
+          <select class="select" id="completeReleaseSelect">
+            <option value="">（暂不归入版本）</option>
+          </select>
+        </div>
+        <div id="completeMergeBox" class="hidden" style="margin-top:12px;padding:10px 12px;border:1px solid #bfdbfe;background:#f8fbff;border-radius:8px;">
+          <div style="margin-bottom:8px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:13px;color:var(--primary);">
+              <input type="checkbox" id="chkCompleteMergeGit" checked /> 验收完成时，自动将实验分支合并回主分支
+            </label>
+          </div>
+          <div id="completeMergeFields">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label class="form-label">目标主分支</label>
+                <input type="text" class="input mono" id="completeMergeTarget" />
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label class="form-label">合并方式</label>
+                <select class="select" id="completeMergeStrategy">
+                  <option value="SQUASH" selected>Squash Merge（压成 1 条干净提交，推荐）</option>
+                  <option value="MERGE_COMMIT">普通 Merge（--no-ff 保留分支提交历史）</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label">合并提交信息（Commit Message）</label>
+              <input type="text" class="input mono" id="completeMergeMsg" />
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+              <input type="checkbox" id="chkCompleteCleanupGit" checked /> 合并成功后自动移除临时工作树并删除实验分支
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="completeModal">取消</button>
+        <button class="btn btn-success" id="btnConfirmComplete">标记为已完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Folder Create / Edit Modal -->
+  <div class="modal-backdrop" id="adminFolderModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="adminFolderModalTitle">新建需求文件夹</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="adminFolderModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="afmId" />
+        <div class="form-group">
+          <label class="form-label">文件夹名称 *</label>
+          <input type="text" class="input" id="afmName" placeholder="例如：曲线模块优化 / v2.3需求归档" maxlength="80" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">关联项目（可选）</label>
+          <select class="select" id="afmProjectId"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">说明（可选）</label>
+          <textarea class="textarea" id="afmDesc" placeholder="描述该需求专题的背景、范围或版本号..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="adminFolderModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveAdminFolder">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Manual Change Log Modal -->
+  <div class="modal-backdrop" id="addLogModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>追加一条更改记录</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="addLogModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">变更标题 *</label>
+          <input type="text" class="input" id="logTitle" placeholder="例如：合入主干 / 修复导出空列异常" maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">状态标签</label>
+          <select class="select" id="logStatus">
+            <option value="COMPLETED">已完成 / 已发布</option>
+            <option value="RECORDED" selected>变更记录</option>
+            <option value="RUNNING">进行中</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">变更内容详情 *</label>
+          <textarea class="textarea" id="logSummary" rows="4" placeholder="记录改动要点、Commit ID、影响版本或注意事项..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="addLogModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveManualLog">保存记录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Create User Modal -->
+  <div class="modal-backdrop" id="createUserModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>添加用户（免密登录）</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="createUserModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">用户名 *</label>
+            <input type="text" class="input" id="cuUsername" placeholder="如：张三 或 gjw（直接输入此用户名登录）" maxlength="40" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">用户角色（默认回复视角）</label>
+            <select class="select" id="cuRole">
+              <option value="BUSINESS" selected>业务 / 产品（偏业务通俗）</option>
+              <option value="QA">测试 / QA（偏用例与回归）</option>
+              <option value="DEV">开发 / 对接（接口/字段/路径）</option>
+              <option value="ARCHITECT">技术负责人 / 架构（边界/风险）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">备注（可选）</label>
+          <input type="text" class="input" id="cuRemark" placeholder="部门/角色说明" maxlength="200" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">初始项目分配与项目管理员权限</label>
+          <div id="cuProjectsMatrix" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="createUserModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmCreateUser">添加用户</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Project Permission / Approve Modal -->
+  <div class="modal-backdrop" id="userPermModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <span id="userPermModalTitle">分配项目与项目管理员</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="userPermModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="upmUserId" />
+        <input type="hidden" id="upmApproveMode" value="0" />
+        <p style="margin:0 0 12px;font-size:13px;color:var(--text-secondary);" id="userPermModalDesc"></p>
+        <div id="upmProjectsMatrix" style="max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:10px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="userPermModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveUserPerms">保存项目权限</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Release Modal -->
+  <div class="modal-backdrop" id="releaseModal">
+    <div class="modal modal-lg" style="max-width:780px;">
+      <div class="modal-header">
+        <span id="releaseModalTitle">新建版本并打包需求</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="releaseModal">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:74vh;overflow-y:auto;">
+        <input type="hidden" id="rmId" />
+        <div style="display:grid;grid-template-columns:1fr 180px 140px;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">目标项目 *</label>
+            <select class="select" id="rmProjectId"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">版本号 *</label>
+            <input type="text" class="input mono" id="rmVersion" placeholder="例如：v2.3.1" maxlength="60" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">状态</label>
+            <select class="select" id="rmStatus">
+              <option value="PLANNING">规划中</option>
+              <option value="READY">待发布</option>
+              <option value="RELEASED">已发布</option>
+            </select>
+          </div>
+        </div>
+        <div id="rmVersionHint" class="form-hint" style="margin:-8px 0 10px;color:var(--primary);"></div>
+        <div id="rmProjectRulesBox" class="alert-bar alert-info hidden" style="margin-bottom:10px;font-size:12px;white-space:pre-wrap;"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">版本主题（可选）</label>
+            <input type="text" class="input" id="rmTitle" placeholder="例如：修复休眠时间校验与设备日志优化" maxlength="160" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">安装包 / 产物路径或下载地址（可选）</label>
+            <input type="text" class="input mono" id="rmArtifactPath" placeholder="例如：\\fileserver\releases\App_v2.3.1.zip" maxlength="500" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">版本补充说明（可选）</label>
+          <textarea class="textarea" id="rmDesc" rows="2" style="min-height:54px;" placeholder="例如：本次发版需同步更新下位机固件 v1.4..."></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">勾选打包进本版本的需求单</label>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" id="btnRmCheckCompleted">全选已验收</button>
+              <button type="button" class="btn btn-sm" id="btnRmClearAll">清空</button>
+            </div>
+          </div>
+          <div id="rmCandidatesList" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;background:#fff;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="releaseModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveReleaseModal">保存版本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Publish Release & Local Git Tag Modal -->
+  <div class="modal-backdrop" id="publishReleaseModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="pubModalTitle">确认发布并打本地 Git Tag</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="publishReleaseModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pubReleaseId" />
+        <input type="hidden" id="pubTagOnly" value="0" />
+        <div id="pubGitInfoBox" class="alert-bar alert-info" style="margin-bottom:12px;font-size:12.5px;"></div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+            <input type="checkbox" id="pubCreateGitTag" checked /> 在本地代码仓库自动执行 <code>git tag -a</code> 打标（不推送远端）
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Git Tag 名称</label>
+          <input type="text" class="input mono" id="pubTagName" placeholder="如：v2.3.1" maxlength="80" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tag 注释信息</label>
+          <input type="text" class="input" id="pubTagMsg" placeholder="Release v2.3.1 ..." maxlength="400" />
+        </div>
+        <div class="form-group" id="pubArtifactGroup" style="margin-bottom:0;">
+          <label class="form-label">安装包 / 产物路径（可选）</label>
+          <input type="text" class="input mono" id="pubArtifactPath" maxlength="500" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="publishReleaseModal">取消</button>
+        <button class="btn btn-success" id="btnConfirmPublishRelease">确认发布</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" src="" alt="截图预览" />
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/markdown.js?v=16"></script>
+  <script src="/static/admin.js?v=16"></script>
+</body>
+</html>

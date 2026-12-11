@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 需求协作平台</title>
+  <link rel="stylesheet" href="/static/style.css?v=10" />
+</head>
+<body>
+  <!-- User Login Gate (Username Only, No Password / No Registration) -->
+  <div class="login-wrapper" id="userAuthView">
+    <div class="login-card" style="max-width:400px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+        <span class="brand-logo">A</span>
+        <div>
+          <div style="font-weight:700;font-size:17px;">Antigravity 需求协作平台</div>
+          <div style="font-size:12.5px;color:var(--text-muted);">输入用户名免密进入工作台</div>
+        </div>
+      </div>
+
+      <div id="authMessageBox" class="alert-bar hidden" style="margin-bottom:12px;"></div>
+
+      <div id="loginFormPane">
+        <div class="form-group">
+          <label class="form-label">用户名</label>
+          <input type="text" class="input" id="userLoginUsername" placeholder="请输入管理员为您添加的用户名" maxlength="40" autocomplete="username" />
+          <div class="form-hint">无需密码与注册；如提示用户不存在，请联系管理员在后台添加并分配项目。</div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" id="btnUserLogin">进入工作台</button>
+      </div>
+
+      <div style="margin-top:16px;text-align:center;font-size:12.5px;color:var(--text-muted);">
+        系统管理员？<a href="/admin">进入管理后台 →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main User App -->
+  <div class="app-shell hidden" id="userAppView">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-title">
+            <span class="brand-logo">A</span>
+            <span>需求协作平台</span>
+          </div>
+          <a href="/admin" class="btn btn-ghost btn-sm" title="系统管理后台">管理后台</a>
+        </div>
+
+        <div class="user-pill" style="flex-direction:column;align-items:stretch;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              用户：<strong id="currentUserName">-</strong>
+            </span>
+            <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+              <span class="badge badge-muted hidden" id="badgeUserRole" style="font-size:10.5px;"></span>
+              <span class="badge badge-acceptance hidden" id="badgeProjectAdmin" style="font-size:10.5px;">项目管理员</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
+            <span id="currentUserAccount"></span>
+            <div style="display:flex;gap:6px;">
+              <button class="icon-btn danger" id="btnUserLogout" title="切换用户">切换用户</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-primary" style="flex:1" id="btnNewSession">+ 新需求讨论</button>
+          <button class="btn" id="btnJiraImport" title="从 Jira 链接直接拉取，支持生成方案或直通研发审核台">Jira 导入</button>
+        </div>
+      </div>
+
+      <!-- Requirement Folders -->
+      <div class="sidebar-section-bar">
+        <span>需求文件夹</span>
+        <button class="btn btn-ghost btn-sm" id="btnNewFolder" style="padding:2px 6px;font-size:12px;">+ 新建</button>
+      </div>
+      <div class="folder-box" id="folderList"></div>
+
+      <!-- Session List -->
+      <div class="sidebar-section-bar">
+        <span id="sessionSectionLabel">需求会话列表</span>
+        <label id="scopeToggleWrap" class="hidden" style="display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:500;color:var(--indigo);" title="项目管理员可切换查看所管项目下全部用户的需求对话">
+          <input type="checkbox" id="chkManagedAll" /> 查看所管项目全部用户
+        </label>
+      </div>
+
+      <div class="session-list" id="sessionList">
+        <div style="padding:18px 8px;text-align:center;color:var(--text-muted);font-size:12.5px;">
+          暂无会话，点击上方发起新需求
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="chat-main">
+      <header class="chat-topbar">
+        <div class="chat-topbar-left">
+          <span class="chat-topbar-title" id="chatTitle">欢迎使用 Antigravity 需求协作平台</span>
+          <button class="icon-btn hidden" id="btnTopRename" title="重命名当前会话">✎</button>
+          <span class="badge badge-project hidden" id="chatProjectBadge"></span>
+          <a class="badge badge-dispatched hidden" id="chatJiraBadge" href="#" target="_blank" rel="noopener"></a>
+          <span class="badge badge-folder hidden" id="chatFolderBadge" style="cursor:pointer;" title="点击更换所属文件夹"></span>
+          <span class="badge hidden" id="chatStatusBadge"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-sm hidden" id="btnRetryPlan" title="基于上一条需求与截图重新生成方案">重新生成</button>
+          <button class="btn btn-sm hidden" id="btnViewActiveFolderLogs" title="查看当前文件夹的更改记录">文件夹更改记录</button>
+          <button class="btn btn-success hidden" id="btnSubmitRequest" disabled>
+            满意此方案，提交修改请求
+          </button>
+        </div>
+      </header>
+
+      <div class="status-banner hidden" id="statusBanner"></div>
+
+      <section class="chat-stream" id="chatStream">
+        <div class="welcome-card" id="welcomeCard">
+          <h2>通过对话快速梳理需求并确认业务方案</h2>
+          <p style="color:var(--text-secondary);margin:0;">
+            选择已分配给您的项目、用日常业务语言描述需求或直接 <strong>Ctrl+V 粘贴截图</strong>（也支持直接粘贴 Jira 链接），助手会核实系统现状并给出通俗易懂的业务方案。
+          </p>
+          <div class="welcome-steps">
+            <div class="welcome-step">
+              <div class="welcome-step-num">Step 1</div>
+              <div class="welcome-step-title">选项目 + 发需求/截图</div>
+              <div class="welcome-step-desc">支持 Ctrl+V 粘贴多张截图或直接贴 Jira 链接</div>
+            </div>
+            <div class="welcome-step">
+              <div class="welcome-step-num">Step 2</div>
+              <div class="welcome-step-title">确认业务调整方案</div>
+              <div class="welcome-step-desc">助手用业务语言讲清现状与改后效果，支持多轮补充</div>
+            </div>
+            <div class="welcome-step">
+              <div class="welcome-step-num">Step 3</div>
+              <div class="welcome-step-title">提交审核与自动记录</div>
+              <div class="welcome-step-desc">满意后提交研发审核，文件夹自动沉淀每次更改记录</div>
+            </div>
+          </div>
+
+          <div id="welcomeQuickStart">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label class="form-label">选择已分配的目标项目</label>
+                <select class="select" id="welcomeProjectSelect"></select>
+                <div class="form-hint" id="welcomeProjectHint"></div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">归属需求文件夹（可选）</label>
+                <select class="select" id="welcomeFolderSelect"></select>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btnWelcomeStart">开始讨论需求</button>
+          </div>
+          <div id="welcomeNoProjects" class="alert-bar alert-warning hidden" style="margin-top:12px;">
+            <span>您的账号尚未被分配任何可访问项目，请联系系统管理员在后台「用户与权限管理」中为您分配项目后再发起需求提问。</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="composer-wrap hidden" id="composerWrap">
+        <div class="composer-inner" id="composerBox">
+          <div class="composer-previews hidden" id="composerPreviews"></div>
+          <textarea
+            id="msgInput"
+            class="composer-textarea"
+            placeholder="用业务语言描述你要修改的需求或问题，可直接 Ctrl+V 粘贴截图或 Jira 链接（Enter 发送，Shift+Enter 换行）..."
+          ></textarea>
+          <div class="composer-footer">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="file" id="fileInput" accept="image/*" multiple class="hidden" />
+              <button type="button" class="btn btn-sm" id="btnAttach">上传截图</button>
+              <span class="composer-hint">支持 Ctrl+V 粘贴截图，或直接粘贴 Jira 链接自动拉取</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <select class="select hidden" id="msgRoleSelect" style="width:auto;padding:4px 8px;font-size:12px;" title="切换本次 AI 回复的输出视角（开发/架构/项目管理员可用）">
+                <option value="">视角：跟随我的默认角色</option>
+                <option value="DEV">视角：开发 / 对接（接口与路径）</option>
+                <option value="ARCHITECT">视角：技术负责人 / 架构</option>
+                <option value="QA">视角：测试 / QA（回归清单）</option>
+                <option value="BUSINESS">视角：业务 / 产品（纯业务）</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSend">发送并生成方案</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- New Session Modal -->
+  <div class="modal-backdrop" id="newSessionModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>发起新需求讨论</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="newSessionModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">目标项目（仅显示已分配给您的项目）*</label>
+          <select class="select" id="modalProjectSelect"></select>
+          <div class="form-hint" id="modalProjectDesc"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">归属需求文件夹（可选）</label>
+          <select class="select" id="modalFolderSelect"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">需求简短标题（可选，不填则自动取首条消息）</label>
+          <input type="text" class="input" id="modalSessionTitle" placeholder="例如：曲线导出增加扭矩与时间列" maxlength="80" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="newSessionModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmNewSession">创建并开始聊天</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folder Create / Edit Modal -->
+  <div class="modal-backdrop" id="folderModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="folderModalTitle">新建需求文件夹</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="folderModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editFolderId" />
+        <div class="form-group">
+          <label class="form-label">文件夹名称 *</label>
+          <input type="text" class="input" id="fmName" placeholder="例如：曲线模块优化 / 2026-12版本" maxlength="80" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">关联项目（可选，留空表示通用）</label>
+          <select class="select" id="fmProjectId"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">文件夹说明（可选）</label>
+          <textarea class="textarea" id="fmDesc" placeholder="记录这个需求专题的背景与目标..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="folderModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveFolder">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move Session to Folder Modal -->
+  <div class="modal-backdrop" id="moveFolderModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>归类到需求文件夹</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="moveFolderModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="moveSessionId" />
+        <div class="form-group">
+          <label class="form-label">选择目标需求文件夹</label>
+          <select class="select" id="moveFolderSelect"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="moveFolderModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmMoveFolder">保存归类</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folder Change Logs Modal -->
+  <div class="modal-backdrop" id="folderLogsModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <span id="folderLogsTitle">需求文件夹更改记录</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="folderLogsModal">✕</button>
+      </div>
+      <div class="modal-body" id="folderLogsBody"></div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="folderLogsModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit Change Request Modal -->
+  <div class="modal-backdrop" id="submitModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>提交修改请求给管理员审核</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="submitModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;">
+          提交后，当前完整对话记录、截图附件以及业务方案将发送给研发管理员审核，管理员会在审核台进一步细化技术方案后派发执行。
+        </p>
+        <div id="submitContextAlert" class="alert-bar alert-info hidden" style="margin-bottom:12px;"></div>
+        <div id="submitModeGroup" class="form-group hidden" style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-subtle);">
+          <label class="form-label" style="margin-bottom:6px;">当前存在待审核请求，请选择提交方式</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;margin-bottom:6px;">
+            <input type="radio" name="submitModeRadio" value="UPDATE_PENDING" checked />
+            <span id="submitModeUpdateLabel">直接更新原待审请求（推荐，不产生重复单据）</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+            <input type="radio" name="submitModeRadio" value="CREATE_NEW" />
+            <span id="submitModeNewLabel">保留原待审请求，另外提交一条新请求单</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">需求标题 *</label>
+          <input type="text" class="input" id="submitTitle" maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">归属需求文件夹（可选，用于汇总该专题每次更改记录）</label>
+          <select class="select" id="submitFolderSelect"></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">需求类型</label>
+            <select class="select" id="submitType">
+              <option value="功能修改">功能修改</option>
+              <option value="Bug修复">Bug修复</option>
+              <option value="新增功能">新增功能</option>
+              <option value="界面优化">界面优化</option>
+              <option value="性能/重构">性能/重构</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">优先级</label>
+            <select class="select" id="submitPriority">
+              <option value="中" selected>中</option>
+              <option value="高">高</option>
+              <option value="紧急">紧急</option>
+              <option value="低">低</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">预估改动规模</label>
+            <select class="select" id="submitScope">
+              <option value="SMALL">小改（文案/样式/单点）</option>
+              <option value="MEDIUM" selected>常规（单模块 Bug/修改）</option>
+              <option value="LARGE">较大（跨模块/新功能）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">给管理员的补充说明（可选）</label>
+          <textarea class="textarea" id="submitNote" placeholder="例如：希望本周五前上线，或需要特别注意的业务场景..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="submitModal">取消</button>
+        <button class="btn btn-success" id="btnConfirmSubmit">确认提交审核</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jira Quick Import Modal -->
+  <div class="modal-backdrop" id="jiraImportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>从 Jira 链接导入需求</span>
+        <button class="btn btn-ghost btn-sm" data-close-modal="jiraImportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Jira 需求链接或单号 *</label>
+          <input type="text" class="input mono" id="jiUrl" placeholder="https://jira.example.com/browse/PROJ-123 或 PROJ-123" />
+          <div class="form-hint">系统会自动拉取标题、正文、评论、图片附件，并根据 Jira Type 自动判定需求类型。</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">目标项目 *</label>
+            <select class="select" id="jiProjectSelect"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">所属需求文件夹（可选）</label>
+            <select class="select" id="jiFolderSelect"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">处理方式</label>
+          <select class="select" id="jiMode">
+            <option value="chat_plan">先在聊天框按 Jira Type 生成业务方案（推荐）</option>
+            <option value="direct_review">已在 Jira 沟通过，直接推送到研发审核台</option>
+          </select>
+        </div>
+        <div class="form-group hidden" id="jiAutoDevBox">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="jiAutoDevRefine" checked /> 直通审核台后，自动让 AI 预生成「开发视角技术方案」
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">附加说明（可选）</label>
+          <textarea class="textarea" id="jiExtraNote" rows="2" placeholder="例如：请重点看最后两条评论，或指定某个版本分支..."></textarea>
+        </div>
+        <div class="form-hint">
+          提示：如果服务端未配 Jira 密码，可下载 <a href="/api/extension/download">Chrome/Edge 浏览器插件</a>，在 Jira 页面利用已登录态一键发送。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="jiraImportModal">取消</button>
+        <button class="btn btn-primary" id="btnConfirmJiraImport">立即拉取并提交</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" src="" alt="截图预览" />
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/markdown.js?v=11"></script>
+  <script src="/static/colleague.js?v=11"></script>
+</body>
+</html>
